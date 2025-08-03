@@ -1,0 +1,201 @@
+﻿Imports System.Data
+Imports System.Data.SqlClient
+
+Partial Class Search
+    Inherits System.Web.UI.Page
+
+    Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
+
+        Try
+            'Checking to see if user is logged in... if it nis not... it will send the user to the Login page.
+            'This is done to ensure that we capture the logged in user in our Sessin Variable as it will be needed later 
+            'when we insert the movies that were rented...
+            If (Session.Count = 0) Then
+                Response.Redirect("Login.aspx")
+            End If
+        Catch ex As Exception
+            Response.Redirect("Login.aspx")
+        End Try
+
+        'Runs only on the first load of the page
+        If (Not Page.IsPostBack) Then
+
+
+            Dim myFunc As BookStoreFunctions = New BookStoreFunctions()
+
+
+
+            Dim cmd As SqlCommand = New SqlCommand()
+            cmd.CommandText = "SELECT * FROM Genre"
+
+            Dim dt As DataTable = New DataTable()
+
+            dt = myFunc.dbReader(cmd)
+
+            'Adding the "Select Genre" first... in order to use this, you must go to the property
+            'of your dropdown and AppendDataBoundItems to True
+            ddlGenre.Items.Add("-- Select a Genre --")
+
+            If (dt.Rows.Count > 0) Then
+
+                'Setting the dropdown Text and Value based on the Select Statement
+                ddlGenre.DataSource = dt
+                ddlGenre.DataTextField = dt.Columns("Genre Name").ToString()
+                ddlGenre.DataValueField = dt.Columns("genre_id").ToString()
+                ddlGenre.DataBind()
+
+            End If
+
+            Dim dtRelease As DataTable = New DataTable()
+
+            cmd.CommandText = "SELECT * from ReleaseType"
+            dtRelease = myFunc.dbReader(cmd)
+
+            If (dtRelease.Rows.Count > 0) Then
+
+                'Setting the Select Values for the Release type and setting everything with the radio button list.
+                rblReleaseType.DataSource = dtRelease
+                rblReleaseType.DataTextField = dtRelease.Columns("Release Type").ToString()
+                rblReleaseType.DataValueField = dtRelease.Columns("release_id").ToString()
+                rblReleaseType.DataBind()
+
+            End If
+
+        End If
+
+
+
+    End Sub
+
+    Protected Sub rblReleaseType_SelectedIndexChanged(sender As Object, e As EventArgs) Handles rblReleaseType.SelectedIndexChanged
+
+        'Runs when the radio button list is checked... 
+        Dim myFunc As BookStoreFunctions = New BookStoreFunctions()
+
+        'Select statment creates one column by combining the Movies TITLE and Price and putting a $ sign infront of it... 
+        'The where cluas... genre_id and release_id is picked up from the DropDownlist and Radio button list... 
+        'The select statment brings back only the data that matchest our criteria....
+        Dim cmd As SqlCommand = New SqlCommand()
+        cmd.CommandText = "SELECT movies_id, Title + ' $' + [Rent Price] AS TitlePrice FROM Movies where genre_id = @genreID " &
+                          " AND release_id = @releaseID"
+
+        'Adding the dropdown and radio buttong values that were selected as part of the WHERE clause.
+        cmd.Parameters.AddWithValue("@genreID", ddlGenre.SelectedValue)
+        cmd.Parameters.AddWithValue("@releaseID", rblReleaseType.SelectedValue)
+
+
+
+
+        Dim dt As DataTable = New DataTable()
+
+        dt = myFunc.dbReader(cmd)
+
+        If (dt.Rows.Count > 0) Then
+
+            'Based on the result of the Matched criteria... we are populating the CheckBox List with the Text also including the Price
+            cblMovies.DataSource = dt
+            cblMovies.DataTextField = dt.Columns("TitlePrice").ToString()
+            cblMovies.DataValueField = dt.Columns("movies_id").ToString()
+            cblMovies.DataBind()
+
+        End If
+
+    End Sub
+
+    Protected Sub btnPrice_Click(sender As Object, e As EventArgs) Handles btnPrice.Click
+
+        'This is how we can calculate what movies were selected and what the price is for each.
+
+        'Creating a ListItem to hold each Checkbox that is in the checkbox list... NOTE:  CheckboxList, RadiowButton list 
+        'are nothing but containers for ListItems... so each checkbox ro radio button is a ListItem
+
+        Dim li As ListItem = New ListItem()
+
+        'Variable for the price of the movie
+        Dim price As Double = 0.0
+
+        'Variable to keep track of the movie.
+        Dim MovieName As String = ""
+
+        'Now we are going to loop through the CheckBox array of Items.. and each time, we are making our listItem "li" 
+        'behave as that particular Item... in this case the CheckBox.
+
+        For Each li In cblMovies.Items
+
+            'Now we can see if that checkbox is checked or not... if it is checked, we can figure out which movie and what the price of it is
+            If li.Selected Then
+
+                'Appending all the checked movies to the MovieName variable.
+                MovieName &= li.Text & "<br>"
+
+                'Since we combined the price of the movie to the movie name... we can use the Split function 
+                'Split the name of the movie and the price by using the $ signe..
+                'now our string has 2 elements in the array.. Index 0 has the name, and Index 1 has the price...
+                'We will keep on adding all the price of checked movies... 
+                'Double.Parse converts the string price to type double and that allows us to do Math... addition...
+                price += Double.Parse(li.Text.Split("$")(1).ToString())
+
+            End If
+
+
+        Next
+
+        'Now that we have gone through all the Checked boxes... and we have the names and the prices added up, we can show that in our label
+        'btnCheckOut is made visible to write all of the information into Rental Information
+        btnCheckOut.Visible = True
+
+        'Adding some HTML code Bold, UnderLine, Font size and Color... and 
+        lblReceipt.Text = "<b><u><font size=5 color='Blue'>Receipt</font></u></b><br><br>" & MovieName & "<br><br><b><u><font size=5 color='Blue'>Total</font></u></b><br><br>$" & price.ToString()
+
+    End Sub
+
+    Protected Sub btnCheckOut_Click(sender As Object, e As EventArgs) Handles btnCheckOut.Click
+
+        Dim myFunc As BookStoreFunctions = New BookStoreFunctions()
+
+        'Now we can go throught the same process of getting the checked price in the receipt, but actually insert it to our Rental Information
+        Dim li As ListItem = New ListItem()
+        For Each li In cblMovies.Items
+            If li.Selected Then
+                Dim cmd As SqlCommand = New SqlCommand()
+                cmd.CommandText = "INSERT INTO [Rental Information] VALUES (@userID, @movieID, @rentDate)"
+                cmd.Parameters.AddWithValue("@userID", Session("userID"))
+                cmd.Parameters.AddWithValue("@movieID", li.Value)
+                cmd.Parameters.AddWithValue("@rentDate", DateTime.Now.ToShortDateString())
+
+                If (myFunc.dbModify(cmd)) Then
+
+                    Dim lblError As Label = Me.Master.FindControl("lblError")
+
+                    lblError.Text = "Check out completed and data has been stored Rental Information table"
+
+                End If
+
+            End If
+        Next
+
+        'Everything has been inserted in to our table, we are going to reset the form back to how it was loaded.
+        'Setting the Genre dropdown to "-- Select a Genre --
+        ddlGenre.SelectedIndex = 0
+
+        'Clearing our Radio button selections
+        rblReleaseType.ClearSelection()
+
+        'Clearing the Receipt lable
+        lblReceipt.Text = ""
+
+        'making the Checkout button invisible
+        btnCheckOut.Visible = False
+
+        'Setting our Movies checkbox to nothing so it disappears with no movies being checked.
+        'We do this by creating an empty data table
+        Dim dt As DataTable = New DataTable()
+
+        'Setting the empty datatable as our datasource... which means there is no checkboxes, so the control never appears.
+        cblMovies.DataSource = dt
+        cblMovies.DataBind()
+        
+
+
+    End Sub
+End Class

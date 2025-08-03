@@ -1,0 +1,34 @@
+﻿Imports Microsoft.VisualBasic
+Imports System.Data
+Imports System.Data.SqlClient
+
+'It is a public function that can be called from other pages, and accepts an SqlCommand as a parameter and returns a Boolean value... True if execution succeeded, False otherwise.
+Public Function dbModify(ByVal cmd As SqlCommand) As Boolean
+
+        'Getting the SqlConnection from the private dbConnection function in this class.
+        Dim conn As SqlConnection = dbConnection()
+
+        'Opening the connection
+        conn.Open()
+
+        'Assinging the open connection to the SqlComman that has been passed to this function from other pages that have called this function.
+        'for dbModifiy we are getting Insert/Update/Delete statments.
+        cmd.Connection = conn
+
+        'Try/Catch alllows graceful recovery from a failuure... if any code in the Try block causes the application to crash... the application will execute the Catch block 
+        'and still run without crashing the application.
+        Try
+            cmd.ExecuteNonQuery()
+            conn.Close()
+            Return True
+
+        Catch ex As Exception
+
+            conn.Close()
+            Return False
+
+        End Try
+
+
+    End Function
+End Class

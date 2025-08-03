@@ -1,0 +1,73 @@
+﻿Imports System.Data.SqlClient
+Imports System.Data
+
+Partial Class Accounts
+    Inherits System.Web.UI.Page
+
+    Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
+
+        'Page_Load runs all the time, and the IF statement below ensures that the block of code inside the IF statement runs on the first time the Search Page is executed... any 
+        'PostBacks such as a button click on the Search Page will not execute the code below.
+        If (Not Page.IsPostBack) Then
+
+            'The first time this page is loaded, we initialize our BookStoreFunctions class so we can access the Public Functions.
+            Dim myfunctions As BookStoreFunctions = New BookStoreFunctions()
+
+
+            'Same as before, sqlcommand, the select statement and storing the results of Roles into the datatable
+            Dim cmd As SqlCommand = New SqlCommand()
+
+            cmd.CommandText = "SELECT * FROM Roles"
+
+
+            Dim dt As DataTable = New DataTable()
+
+            dt = myfunctions.dbReader(cmd)
+
+            If (dt.Rows.Count > 0) Then
+
+                'Assigning the results of the Select Statement to our DropDown List
+                ddlRoles.DataSource = dt
+                'Telling the dropdown which column is the Text Name that appears 
+                ddlRoles.DataTextField = dt.Columns("Role Name").ToString()
+                'Telling the dropdown which is column from the select statment is the Value to be used.
+                ddlRoles.DataValueField = dt.Columns("role_id").ToString()
+                'Binding the data to the dropdown.
+                ddlRoles.DataBind()
+
+
+
+            End If
+
+        End If
+
+
+    End Sub
+
+    Protected Sub Button1_Click(sender As Object, e As EventArgs) Handles Button1.Click
+
+        'Inserting the values entered by the user into the user table.. using paramaterization of the SQL command
+        Dim cmd As SqlCommand = New SqlCommand()
+        cmd.CommandText = "INSERT INTO users VALUES(@email, @firstname, @lastname, @password, @roleID)"
+        cmd.Parameters.AddWithValue("@email", tbEmailAddress.Text)
+        cmd.Parameters.AddWithValue("@firstname", tbFirstName.Text)
+        cmd.Parameters.AddWithValue("@lastname", tbLastName.Text)
+        cmd.Parameters.AddWithValue("@password", tbPassword.Text)
+        cmd.Parameters.AddWithValue("@roleID", ddlRoles.SelectedValue)
+
+        Dim myfunctions As BookStoreFunctions = New BookStoreFunctions()
+
+        'dbModify functions returns A boolean... True if the insert/update/delete was successful... 
+        If (myfunctions.dbModify(cmd)) Then
+            'When insert is completed, we are setting the lblError that was defined in the master page 
+            'to indicate that the account was created.
+            Dim lblError As Label = Me.Master.FindControl("lblError")
+            lblError.Text = "Account has been created"
+
+        Else
+            Dim lblError As Label = Me.Master.FindControl("lblError")
+            lblError.Text = "There was an error"
+        End If
+
+    End Sub
+End Class

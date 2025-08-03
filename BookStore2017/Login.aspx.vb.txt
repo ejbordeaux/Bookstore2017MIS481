@@ -1,0 +1,64 @@
+﻿Imports System.Data
+Imports System.Data.SqlClient
+
+Partial Class Login
+    Inherits System.Web.UI.Page
+
+    'btnLogin_Click event executes when the Login button has been clicked.
+    Protected Sub btnLogin_Click(sender As Object, e As EventArgs) Handles btnLogin.Click
+
+        'Instanciating the BookStoreFunction class that we have written.
+        'This call creates a local variable called myfunc and through this we can use all the PUBLIC functions/procedure that we write in the BookStoreFunctions.vb Class located 
+        'in the App_code directory of this project.
+        Dim myfunc As BookStoreFunctions = New BookStoreFunctions()
+
+        'Creating a SqlCommand
+        Dim cmd As SqlCommand = New SqlCommand()
+
+        'Creating the actual SELECT statement that we want to execute against our database.
+        cmd.CommandText = "SELECT u.[First Name], u.[Last Name], r.[Role Name], u.user_id FROM " &
+            " users u JOIN Roles r ON u.role_id = r.role_id " &
+            "Where u.[email address] = @email AND u.password = @password"
+
+        'Adding paramters for our SELECT statement.  Paramterizing the SQL Statment this way will prevent SQL Injection.
+        cmd.Parameters.AddWithValue("@email", tbEmail.Text)
+        cmd.Parameters.AddWithValue("@password", tbPassword.Text)
+
+        'Creating a DataTable to hold the result of the call to dbReader function that has been defined in the BookStoreFunction class.
+        'dbReader retunrs a DataTable, and that is the reason for declaring a DataTable to store the results of the function call.
+        Dim dt As DataTable = myfunc.dbReader(cmd)
+
+        'Checking to see if atleast one row of data was returned based on the SELECT Statement.
+        If (dt.Rows.Count > 0) Then
+
+            
+
+            'Creating a Session entry with KEY = "lblLogin" and the Value being the result of concatanation of LITRAL Strings like "Hello" and firstname, lastname and Role that has 
+            'been returned from our SQL Select Statmenet above.
+
+            'dt is the Table containing the Data... by dt.Rows we are saying to to a specifict Row Number... DataTable.Rows(0) is the first row in the table containing the result of
+            'our SELECT statement.
+
+            'Notice that since we can say DataTable.Rows(Number)... we can run a for loop and have the index of the loop in there to go through each row... 
+
+            'Also dt.Rows(0)("Last Name")... this indicates to go to the first row "0" and the column name "Last Name"... this can be done by a number as well...
+            'dt.Rows(0)(0)  This will say First Row and first Column based on your select statement results... which again you can use a nested for loop to go through each row and cell 
+            'by cell to evaluate the content of the Table.
+            Session("lblLogin") = "Hello " & dt.Rows(0)("First Name") & " " & dt.Rows(0)("Last Name") &
+                " - You are " & dt.Rows(0)("Role Name")
+
+            'storing Role Name and user_id in to two Sessions "Role" and "userID"... these two data will be available to us in every page by accessing that Session Key.
+            Session("Role") = dt.Rows(0)("Role Name").ToString()
+            Session("userID") = dt.Rows(0)("user_id").ToString()
+
+            
+            'Finaly since we were able to get a row back based on the username and password matching our users table, we can say the user can login and redirecting the user to Search page.
+            Response.Redirect("Search.aspx")
+        Else
+            'Using the lable that was defined on the master page to say that the user name and password did not match therefore Login has been denied.
+            Dim lblError As Label = Me.Master.FindControl("lblError")
+            lblError.Text = "Wrong Credentials"
+        End If
+
+    End Sub
+End Class

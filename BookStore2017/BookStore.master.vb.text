@@ -1,0 +1,26 @@
+﻿
+Partial Class BookStore
+    Inherits System.Web.UI.MasterPage
+
+    Protected Sub Page_Load(sender As Object, e As EventArgs) Handles Me.Load
+
+        'Page Load runs every time the application is executed.
+        'We are putting the Session varialbe in the Try Catch because the first time the Login page comes up, there is no session variable set yet
+        'and we don't want to crash the application by checking for it... so the very first time, this statement gets ignored and Login page is loaded...
+        Try
+            lblLogin.Text = Session("lblLogin").ToString()
+
+            'After the user is able to authenticate, Session("Role") will contain the role that the user has... and if it is an Admin role... we are making the Administrator button
+            'visible... if it is any other role, btnAdministrator is not visible and will not be displayed to the user.
+            If (Session("Role").ToString() = "Admin") Then
+                btnAdministrator.Visible = True
+            End If
+        Catch ex As Exception
+
+        End Try
+
+
+    End Sub
+
+End Class
+
